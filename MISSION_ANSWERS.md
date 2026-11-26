@@ -129,3 +129,90 @@ Kết quả `/ask`:
 ```
 
 Nginx bổ sung các security header như `X-Frame-Options: DENY` và `X-Content-Type-Options: nosniff`.
+
+## Part 4 — API Security
+
+### Exercise 4.1 — API key authentication
+
+API key được đọc từ biến môi trường `AGENT_API_KEY` và kiểm tra qua header `X-API-Key` trong dependency `verify_api_key`.
+
+Kết quả kiểm tra:
+
+```text
+Không có X-API-Key  → HTTP 401 Unauthorized
+X-API-Key sai       → HTTP 403 Forbidden
+X-API-Key đúng      → HTTP 200 OK
+```
+
+Response khi thiếu key:
+
+```json
+{"detail":"Missing API key. Include header: X-API-Key: <your-key>"}
+```
+
+Response khi key sai:
+
+```json
+{"detail":"Invalid API key."}
+```
+
+Response khi key đúng:
+
+```json
+{"question":"Hello","answer":"Đây là câu trả lời từ AI agent (mock). Trong production, đây sẽ là response từ OpenAI/Anthropic."}
+```
+
+Để rotate key, tạo key mới trong secret manager hoặc biến môi trường của nền tảng, cập nhật client, sau đó thu hồi key cũ. Không sửa hoặc commit key trong source code.
+
+### Exercise 4.2 — JWT authentication
+
+JWT flow:
+
+1. Client gửi username và password tới `POST /auth/token`.
+2. Server xác thực tài khoản và tạo JWT có `sub`, `role`, thời điểm phát hành và thời điểm hết hạn.
+3. Client gửi token trong header `Authorization: Bearer <token>`.
+4. Server kiểm tra chữ ký và hạn sử dụng trước khi cho phép gọi `/ask`.
+
+Tài khoản demo đã dùng: `student`. Token được che và không ghi vào báo cáo.
+
+Kết quả:
+
+```text
+POST /ask không có token → HTTP 401 Unauthorized
+POST /ask có JWT hợp lệ  → HTTP 200 OK
+```
+
+### Exercise 4.3 — Rate limiting
+
+Ứng dụng sử dụng thuật toán sliding window. Mỗi user có một deque chứa timestamp của các request trong 60 giây gần nhất; timestamp cũ được loại bỏ trước khi kiểm tra giới hạn.
+
+Giới hạn:
+
+- User `student`: 10 request/60 giây.
+- Admin: 100 request/60 giây.
+
+Kết quả vòng lặp:
+
+```text
+Các request đầu → HTTP 200
+Khi vượt giới hạn → HTTP 429 Too Many Requests
+```
+
+Admin không bỏ qua hoàn toàn rate limit mà có hạn mức cao hơn user. Response 429 có `Retry-After` và các header `X-RateLimit-*`.
+
+### Exercise 4.4 — Cost guard
+
+Rate limit bảo vệ số request trong một khoảng thời gian, còn cost guard bảo vệ tổng chi phí token. Cần cả hai vì nhiều request nhỏ có thể vượt rate limit, trong khi một số request lớn vẫn có thể tiêu nhiều ngân sách dù tốc độ gọi thấp.
+
+Cost guard hiện tại:
+
+- Ngân sách mỗi user: 1 USD/ngày.
+- Ngân sách toàn hệ thống: 10 USD/ngày.
+- Cảnh báo khi user dùng từ 80% ngân sách.
+- Kiểm tra ngân sách trước khi gọi LLM.
+- Ghi nhận input token, output token và chi phí sau mỗi request.
+- Vượt ngân sách user trả HTTP 402.
+- Vượt ngân sách toàn hệ thống trả HTTP 503.
+- Usage được tách theo ngày và tự tạo record mới khi sang ngày khác.
+
+Trong hệ thống nhiều instance, rate limit và cost usage phải được lưu trong Redis hoặc database thay vì RAM để mọi instance nhìn thấy cùng một trạng thái.
