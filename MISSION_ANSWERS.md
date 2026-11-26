@@ -130,6 +130,49 @@ Kết quả `/ask`:
 
 Nginx bổ sung các security header như `X-Frame-Options: DENY` và `X-Content-Type-Options: nosniff`.
 
+## Part 3 — Cloud Deployment
+
+### Exercise 3.1 — Railway deployment
+
+- Platform: Railway
+- Public URL: https://empowering-surprise-production-a9890a00.up.railway.app
+- Region quan sát từ response: Singapore (`sin1`)
+- Source directory: `03-cloud-deployment/railway`
+- Ứng dụng đọc port do Railway cấp qua biến môi trường `PORT`.
+
+Kết quả health check:
+
+```text
+GET /health → HTTP/2 200
+```
+
+```json
+{
+  "status": "ok",
+  "platform": "Railway"
+}
+```
+
+Kết quả kiểm tra agent:
+
+```text
+POST /ask → HTTP/2 200
+```
+
+```json
+{
+  "question": "What is cloud deployment?",
+  "answer": "Deployment là quá trình đưa code từ máy bạn lên server để người khác dùng được.",
+  "platform": "Railway"
+}
+```
+
+Railway tự build ứng dụng từ GitHub repository. Log build và runtime được xem trong tab `Deployments` của service.
+
+### Exercise 3.2 — Railway và Render
+
+Railway có thể deploy bằng Nixpacks hoặc Dockerfile và cấu hình qua `railway.toml`. Render dùng Blueprint trong `render.yaml` để khai báo web service, health check, biến môi trường và Redis. Cả hai đều yêu cầu ứng dụng lắng nghe trên biến `PORT` do nền tảng cấp.
+
 ## Part 4 — API Security
 
 ### Exercise 4.1 — API key authentication
@@ -218,6 +261,86 @@ Cost guard hiện tại:
 Trong hệ thống nhiều instance, rate limit và cost usage phải được lưu trong Redis hoặc database thay vì RAM để mọi instance nhìn thấy cùng một trạng thái.
 docker compose -p k5-day14-scaling down
 
+## Part 5 — Scaling and Reliability
+
+### Exercise 5.1 — Health and readiness checks
+
+Ứng dụng phân biệt hai loại kiểm tra:
+
+- `/health` là liveness probe, cho biết process còn hoạt động.
+- `/ready` là readiness probe, chỉ trả thành công khi các dependency cần thiết đã sẵn sàng.
+
+Việc tách hai endpoint giúp hệ thống điều phối không restart một process vẫn sống chỉ vì dependency tạm thời mất kết nối, đồng thời không chuyển traffic tới instance chưa sẵn sàng.
+
+### Exercise 5.2 — Graceful shutdown
+
+Ứng dụng đã được kiểm tra bằng cách gửi `SIGTERM` trong khi Uvicorn đang chạy.
+
+Kết quả quan sát:
+
+```text
+INFO: Finished server process [20815]
+INFO: Received signal 15 — uvicorn will handle graceful shutdown
+```
+
+Uvicorn tiếp nhận tín hiệu, ngừng nhận request mới, hoàn tất quá trình shutdown và đóng process thay vì bị kill đột ngột.
+
+Trong bài kiểm tra production readiness ở Part 6, container dừng với:
+
+```text
+exit code 0, 0.8s
+```
+
+### Exercise 5.3 — Stateless design
+
+State hội thoại được lưu trong Redis thay vì biến Python trong memory. Vì vậy, mọi agent instance cùng đọc và ghi vào một nguồn state chung.
+
+Nếu lưu state trong dictionary của từng process, request tiếp theo có thể đi tới instance khác và mất lịch sử. Redis loại bỏ sự phụ thuộc đó và cho phép restart hoặc scale agent độc lập.
+
+### Exercise 5.4 — Load balancing
+
+Production stack đã chạy với ba agent instance:
+
+```text
+k5-day14-scaling-agent-1   Up (healthy)
+k5-day14-scaling-agent-2   Up (healthy)
+k5-day14-scaling-agent-3   Up (healthy)
+k5-day14-scaling-nginx-1   Up
+k5-day14-scaling-redis-1   Up (healthy)
+```
+
+Nginx nhận request tại port `8080` và phân phối chúng tới ba agent instance.
+
+Trong năm request liên tiếp, các instance đã phục vụ gồm:
+
+```text
+instance-f72385
+instance-76a0c8
+instance-43c6aa
+```
+
+Kết quả cho thấy request được phân phối qua nhiều instance thay vì chỉ một process.
+
+### Exercise 5.5 — Stateless test
+
+Lệnh kiểm tra:
+
+```bash
+python test_stateless.py
+```
+
+Kết quả:
+
+```text
+Total requests: 5
+Instances used: 3
+Total messages: 10
+All requests served despite different instances.
+Session history preserved across all instances via Redis.
+```
+
+Cùng một session được phục vụ bởi ba instance khác nhau nhưng vẫn giữ đủ 10 message trong lịch sử. Điều này xác nhận state hội thoại không nằm trong memory riêng của từng agent.
+
 ## Part 6 — Production-ready AI Agent
 
 ### Kết quả production readiness
@@ -245,3 +368,4 @@ Agent đã đáp ứng đầy đủ các yêu cầu production readiness của P
 `Result: 12/12 tiêu chí đạt · 41/41 checks passed`
 
 `PASS 12/12 — PRODUCTION READY`
+
