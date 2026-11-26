@@ -216,3 +216,4 @@ Cost guard hiện tại:
 - Usage được tách theo ngày và tự tạo record mới khi sang ngày khác.
 
 Trong hệ thống nhiều instance, rate limit và cost usage phải được lưu trong Redis hoặc database thay vì RAM để mọi instance nhìn thấy cùng một trạng thái.
+docker compose -p k5-day14-scaling down
