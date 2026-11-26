@@ -1,7 +1,7 @@
 # Benchmark & Observability Report — Day 14
 
-**Họ tên:** Nguyễn Minh Quân  
-**Ngày chạy:** 26/11/2026  
+**Họ tên:** Nguyễn Minh Quân
+**Ngày chạy:** 26/11/2026
 **Môi trường:** Windows + WSL2 Ubuntu, Docker Desktop; cấu hình CPU/RAM không ghi nhận riêng trong lúc chạy.
 
 ---
