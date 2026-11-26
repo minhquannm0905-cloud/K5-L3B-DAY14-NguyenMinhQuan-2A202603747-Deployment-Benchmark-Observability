@@ -78,6 +78,14 @@ KNOWLEDGE_BASE: list[tuple[list[str], str]] = [
     (["rate limit", "429"],
      "Rate limiting giới hạn số request mỗi client trong một cửa sổ thời gian, ví dụ 10 req/phút. "
      "Vượt giới hạn thì trả HTTP 429 Too Many Requests kèm header Retry-After."),
+    (["jwt", "api key", "xác thực"],
+     "JWT là token có chữ ký, chứa thông tin định danh và thời điểm hết hạn. "
+     "Server kiểm tra chữ ký và hạn của token. API key thường là chuỗi bí mật "
+     "tĩnh, không tự chứa claim hoặc thời gian hết hạn."),
+
+    (["kubernetes hpa", "hpa", "horizontal pod autoscaler"],
+     "Kubernetes HPA tự scale số pod dựa trên CPU, memory hoặc custom metrics "
+     "như request rate, queue length và latency."),
     (["stateless", "redis", "session"],
      "Stateless nghĩa là instance không giữ state trong memory; session được lưu ở Redis. "
      "Nhờ vậy có thể scale ngang nhiều instance sau load balancer."),
