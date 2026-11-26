@@ -217,3 +217,31 @@ Cost guard hiện tại:
 
 Trong hệ thống nhiều instance, rate limit và cost usage phải được lưu trong Redis hoặc database thay vì RAM để mọi instance nhìn thấy cùng một trạng thái.
 docker compose -p k5-day14-scaling down
+
+## Part 6 — Production-ready AI Agent
+
+### Kết quả production readiness
+
+- Kết quả: **PASS 12/12**
+- Tổng kiểm tra: **41/41 checks passed**
+- Docker image: **66 MB**, nhỏ hơn giới hạn 500 MB.
+- Dockerfile sử dụng multi-stage build, base image `python:3.11-slim` và user non-root.
+- Container có `HEALTHCHECK` và dừng êm bằng SIGTERM.
+- Thời gian `docker stop`: khoảng **0,8 giây**, exit code `0`.
+- Docker Compose gồm agent và Redis.
+- `/health` luôn phản ánh liveness.
+- `/ready` trả `503` khi Redis không sẵn sàng.
+- `/ask` được bảo vệ bằng `X-API-Key`.
+- Rate-limit lưu state trong Redis và vẫn giữ sau khi agent restart.
+- Cost guard trả HTTP `402` khi hết ngân sách.
+- Cấu hình được đọc từ environment variables.
+- Log ứng dụng được xuất dưới dạng JSON.
+- Có cấu hình Railway và ứng dụng đọc cổng từ biến `PORT`.
+
+### Kết luận
+
+Agent đã đáp ứng đầy đủ các yêu cầu production readiness của Part 6. Kết quả cuối:
+
+`Result: 12/12 tiêu chí đạt · 41/41 checks passed`
+
+`PASS 12/12 — PRODUCTION READY`
